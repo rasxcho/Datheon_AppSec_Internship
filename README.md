@@ -84,7 +84,6 @@ git push -u origin main fix/task2-bola-authorization    # then open the PR on Gi
 
 ## Honest notes
 - Tests use Node's built-in runner (`node:test`) with Vitest-style `describe/it`; porting to Vitest/Jest is an import change only.
-- The Task 4 GitHub Actions workflow (`security.yml`) has not run on GitHub yet; the tests and header gate were run locally.
 - `npm run typecheck` was **not** run in my build environment (no `@types/node` offline). Run it once locally before pushing; the CI workflow runs it.
 - The rate limiter and revocation list are in memory. For multiple instances, back them with Redis (see `docs/TASK3_SESSION_SECURITY.md`).
 - Task 1 was performed on this local lab. If Datheon assigned a specific in-scope application, apply the same method there with permission and update the report.
