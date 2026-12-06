@@ -23,6 +23,8 @@ Storing a session token in `localStorage` or `sessionStorage` means any JavaScri
 | Password storage | scrypt with a per-password salt; a dummy hash for unknown users | No timing difference between "unknown user" and "wrong password" |
 | Secrets | `JWT_SECRET` (32+ characters) required in production; random per-start key in development | The app refuses to start in production without a strong key |
 
+**Note on the `Secure` flag.** The local demo runs on plain `http://127.0.0.1`, so the cookie in the screenshots shows `HttpOnly; SameSite=Lax; Max-Age=900`. With `NODE_ENV=production` the cookie also gets `Secure` and the `__Host-` prefix. The test "production mode adds Secure and the __Host- prefix, and still authenticates" proves this.
+
 ### 3.3 Evidence
 
 **Rotation** ([task3_rotation.png](screenshots/task3_rotation.png)): after a refresh, the cookie value changed. The old token returned `401 {"error":"Authentication required"}`, and the new token returned `200` with Alice's email, her role and an `expiresAt` exactly 15 minutes after the request.
@@ -33,7 +35,7 @@ Storing a session token in `localStorage` or `sessionStorage` means any JavaScri
 
 ![Logout replay](screenshots/task3_logout_replay.png)
 
-**Brute-force protection** ([task3_rate_limit.png](screenshots/task3_rate_limit.png)): seven wrong logins in a row. Attempts 1 to 5 return `401` with `X-RateLimit-Remaining` counting 4, 3, 2, 1, 0. Attempts 6 and 7 return `429` with `Retry-After: 60`.
+**Brute-force protection** ([task3_rate_limit.png](screenshots/task3_rate_limit.png)): seven wrong logins in a row. Attempts 1 to 5 return `401` with `X-RateLimit-Remaining` counting 4, 3, 2, 1, 0. Attempts 6 and 7 return `429` with `Retry-After: 60`.`Retry-After` is sent only on blocked requests, so it is absent on attempts 1 to 5.
 
 ![Rate limiting](screenshots/task3_rate_limit.png)
 
@@ -131,3 +133,28 @@ A first attempt removed `X-Frame-Options` instead, and the pipeline stayed green
 ### 4.5 Limitations
 - The lab uses an in-memory data store with fictional records.
 - Passing scans demonstrate absence of the checked issues, not absence of all vulnerabilities.
+
+### 4.6 ZAP scan review
+
+The OWASP ZAP API scan (ZAP 2.17.0, OpenAPI mode) ran against `http://127.0.0.1:3000` in the `dast` job of the `security` workflow, run ID 43684414631 on `main`. ZAP generated the report on 15 November 2026 at 06:14:58, and it was reviewed on 6 December 2026.
+
+**Result:** the log summary reads `FAIL-NEW: 0, FAIL-INPROG: 0, WARN-NEW: 0, WARN-INPROG: 0, INFO: 0, IGNORE: 0, PASS: 120`. The HTML report shows 0 High, 0 Medium, 0 Low and 4 Informational alerts, with 0 false positives.
+
+![ZAP log summary](screenshots/task4_zap_log_summary.png)
+![ZAP report summary](screenshots/task4_zap_summary.png)
+
+| Alert | Risk | Instances | Disposition |
+|---|---|---|---|
+| A Client Error response code was returned by the server | Informational | 130 | Expected: ZAP sends malformed and unauthenticated requests and the API rejects them with 401/404/400 (97% of responses were 4xx) |
+| Non-Storable Content | Informational | 2 | Intended: the `/api/dashboard` and `/api/health` responses carry `Cache-Control: no-store` (ZAP evidence: `no-store`), so personal data is never cached by browsers or proxies |
+| Storable and Cacheable Content | Informational | 1 | Accepted by design: `GET /api/public/verify?certId=DT-CERT-7F3K9Q2M` is the public verification endpoint and is cacheable for 60 seconds (`Cache-Control: public, max-age=60`, ZAP evidence `max-age=60`). The response is identical for every caller and contains only allow-listed, masked fields (no raw name, email or phone, and no internal ids), so a shared cache cannot expose one person's data to another. Trade-off: a revoked certificate may keep showing as valid for up to 60 seconds in a cache. Authenticated endpoints such as `/api/dashboard` return `no-store`. |
+| User Agent Fuzzer | Informational | Systemic | ZAP varied the User-Agent header (old Internet Explorer strings) on `/api/dashboard` and `/api/public/verify` and reported response differences, with no evidence recorded. The API does not read the User-Agent header, and manual unauthenticated requests to `/api/dashboard` (both 401, body `{"error":"Authentication required"}`) and `/api/public/verify` (identical masked body) with an old Internet Explorer User-Agent and a current Chrome User-Agent returned identical status codes and bodies. The differences ZAP saw are consistent with the per-IP rate limiter answering 429 once the scan exceeded 30 lookups per minute. No data varies by User-Agent. Accepted. |
+
+The report's Insights table also lists "ZAP warnings logged" (7), which are operational log entries and not vulnerability alerts. The `dast` job annotation about Node.js 20 being deprecated for `actions/checkout`, `setup-node` and `upload-artifact` is a CI maintenance notice, not a security finding.
+
+**Coverage caveat:** 97% of responses were 4xx, so the scan mainly exercised rejection paths. A clean result means ZAP found no issue there, and it does not cover authenticated behaviour. Authorization is covered by the integration tests instead.
+---
+
+## Conclusion
+
+Tasks 3 and 4 move the lab from "authenticated but exposed" to defence in depth: cookie sessions a script cannot read, rotation and server-side logout, throttled login and lookups, public endpoints that return only masked fields, and a pipeline that fails when a required header disappears. The negative test shows the gate works as intended. The remaining limits are listed in sections 3.4 and 4.5.

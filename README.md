@@ -32,11 +32,21 @@ IDOR discovery, BOLA remediation and secure session handling, built as a runnabl
 
 Hardened request path: **throttle -> authenticate (signed cookie) -> validate id -> query by id AND owner -> minimal response**. There are no runtime dependencies; only Node 20+ built-ins (`node:crypto`, `node:http`, `node:test`).
 
+## Prerequisites and install
+
+- Node.js 20 or newer and npm (check with `node --version`)
+- Git
+
+```bash
+git clone https://github.com/rasxcho/Datheon_AppSec_Internship.git
+cd Datheon_AppSec_Internship
+npm install
+```
+
 ## Run it
 
 ```bash
-npm install
-npm test                 # 50 tests
+npm test                 # 50 tests: authorization, sessions, masking, security headers
 npm start                # http://127.0.0.1:3000  (vulnerable lab route ON in dev)
 
 # Task 1: open the lab dashboard page in a browser, watch the fetch in DevTools, then exploit it
@@ -52,14 +62,11 @@ Lab accounts: `alice@example.com / Alice#Lab-2026` (owns DT-2026-001), `bob@exam
 
 Production: set `NODE_ENV=production` and a `JWT_SECRET` of 32+ characters (the app refuses to start otherwise). This enables `Secure` cookies with the `__Host-` prefix and removes the vulnerable lab route.
 
-## Git history for the Task 2 pull request
+On every push and pull request, GitHub Actions runs `ci.yml` (typecheck and the full test suite) and `security.yml` (gitleaks, Spectral, a header gate that fails if a required security header is missing from any response, and an OWASP ZAP API scan).
 
-```bash
-./scripts/make_git_history.sh          # fresh copy only; uses your git identity
-git push -u origin main fix/task2-bola-authorization    # then open the PR on GitHub
-```
+## Pull request
 
-`main` holds the vulnerable baseline (20 tests pass); the branch adds the fix and Task 2 tests (33 pass).
+Task 2 was delivered as a reviewed change: [PR #1](https://github.com/rasxcho/Datheon_AppSec_Internship/pull/1) (`fix/task2-bola-authorization` into `main`). `main` first held the vulnerable baseline, so the history shows the flaw and the fix. At the baseline commit 20 tests passed; after the fix, 33.
 
 ## Results
 
@@ -82,8 +89,8 @@ git push -u origin main fix/task2-bola-authorization    # then open the PR on Gi
 | 3 | [Task 3 and 4 report](reports/TASK3_TASK4_REPORT.md) | `task3_rotation.png`, `task3_logout_replay.png`, `task3_rate_limit.png` |
 | 4 | [Task 3 and 4 report](reports/TASK3_TASK4_REPORT.md) | `task4_tests.png`, `task4_public_masked.png`, `task4_revoked.png`, `task4_headers_on_404.png`, `task4_header_gate.png`, `task4_actions_green.png`, `task4_security_jobs_green.png`, `task4_negative_test_red.png` |
 
-## Honest notes
-- Tests use Node's built-in runner (`node:test`) with Vitest-style `describe/it`; porting to Vitest/Jest is an import change only.
-- `npm run typecheck` was **not** run in my build environment (no `@types/node` offline). Run it once locally before pushing; the CI workflow runs it.
-- The rate limiter and revocation list are in memory. For multiple instances, back them with Redis (see `docs/TASK3_SESSION_SECURITY.md`).
-- Task 1 was performed on this local lab. If Datheon assigned a specific in-scope application, apply the same method there with permission and update the report.
+## Notes and limitations
+
+- Tests use Node's built-in runner (`node:test`) with Vitest-style `describe/it`; porting to Vitest or Jest is an import change only.
+- The rate limiter and revocation list are in memory; for several instances, back them with Redis (see `docs/TASK3_SESSION_SECURITY.md`).
+- All testing was done against a local lab with fictional data.

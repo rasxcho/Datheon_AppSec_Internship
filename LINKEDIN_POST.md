@@ -1,23 +1,24 @@
-# LinkedIn post (edit brackets; attach a 45-60 s screen recording)
+﻿# LinkedIn post (attach a 45-60 s screen recording; edit anything you cannot back up)
 
-Just wrapped my Application Security internship project with @Datheon.
+I just completed my Application Security internship project with @Datheon.
 
-What I did, end to end:
+I built a small API lab, attacked it, fixed it, and automated the checks:
 
-1) Found it. A dashboard loaded user data from a URL parameter. Copy the request as cURL, strip every cookie and header, and the API still returned names, emails, phone numbers and internal notes. Change one number and you get someone else's record. Wrote it up as a disclosure report with a CVSS 3.1 score of 7.5 (High).
+1. Found it: an unauthenticated IDOR let anyone read other people's records by changing one URL parameter. I documented it in a disclosure report with a CVSS 3.1 score of 7.5 (High).
+2. Fixed it: authentication plus owner-scoped queries, with the same 404 for "missing" and "not yours". Merged through a pull request with 13 integration tests.
+3. Secured sessions: signed HttpOnly SameSite cookies, 15-minute expiry, token rotation, server-side logout, and a sliding-window rate limiter that returns 429.
+4. Shielded the public endpoint: masked name, email and phone, strict security headers on every response (including 404s), and a GitHub Actions pipeline with gitleaks, Spectral and OWASP ZAP. I also broke a header on purpose to prove the gate turns the build red.
 
-2) Fixed it. The backend now checks who is asking (401), queries by resource id AND the session owner, and returns the same 404 whether a record is missing or just not yours. 13 integration tests prove User A can't read User B.
+50 automated tests. All data is fictional and everything was tested only on a local lab.
 
-3) Secured the session. Replaced token-in-localStorage thinking with signed HttpOnly, SameSite cookies, 15-minute expiry, token rotation, server-side logout, and a sliding-window rate limiter that turns brute-force login attempts into 429s.
+Biggest lesson: being logged in is not the same as being allowed, and a security control that nothing tests will quietly disappear.
 
-The lesson that stuck: being logged in is not the same as being allowed. Every object needs its own authorization check on the server.
+Code and reports: https://github.com/rasxcho/Datheon_AppSec_Internship
 
-Code, PoCs, tests and report: https://github.com/[your-username]/Datheon_AppSec_Internship
-
-#ApplicationSecurity #OWASP #APISecurity #IDOR #BOLA #NodeJS #TypeScript #CyberSecurity #Datheon
+#ApplicationSecurity #OWASP #APISecurity #IDOR #DevSecOps #NodeJS #TypeScript #CyberSecurity #Datheon
 
 ## Video outline (about 60 s)
-1. (0-15 s) cURL with no cookie returns another person's record; show the probe: "5 of 10 ids returned personal data"
-2. (15-30 s) Show the 5-line fix idea: query by id AND owner; rerun the probe: all 401
-3. (30-45 s) Login, show HttpOnly cookie in DevTools (not readable from the console), 6th wrong login gets 429
-4. (45-60 s) `npm test` green, repo link
+1. (0-15 s) Open the lab dashboard page, change the id in the URL, and show another person's record appearing; then the probe: "5 of 10 ids returned personal data"
+2. (15-30 s) Run the probe against the fixed route: all 401. Show Alice getting her own record and a 404 for Bob's
+3. (30-45 s) Login: show the HttpOnly cookie, then the 6th wrong login getting 429
+4. (45-60 s) Show the masked public response, the red pipeline from the negative test, the green pipeline on main, then the repo link
