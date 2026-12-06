@@ -122,6 +122,10 @@ The existing `ci.yml` continues to run typecheck and the full test suite.
 
 ![Negative test](screenshots/task4_negative_test_red.png)
 
+![Run history: red on the test branch, green on main](screenshots/task4_negative_test_runs.png)
+
+The Actions run list shows both attempts on `test/remove-header`: removing `X-Frame-Options` stayed green (`security` #5 and `ci` #5), while removing `Strict-Transport-Security` turned both `security` (#6) and `ci` (#6) red. Every run on `main` stayed green.
+
 A first attempt removed `X-Frame-Options` instead, and the pipeline stayed green. That header is also set in the shared response helper (`src/lib/http.ts`), so removing it from one place left it in force on every response. This is defence in depth, and it shows why the test needed a header that is set in only one place. In a later cleanup, the duplicate definitions should be consolidated so the headers have a single source of truth.
 
 ### 4.4 Remediation checklist for a real deployment
